@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Diagnóstico CM7 — Roda de Liderança (100 perguntas)</title>
+<style>
+:root{--primary:#1b3a57}
+html,body{height:100%;margin:0;padding:0;font-family:Inter,Arial,sans-serif;color:#222;line-height:1.45;background:#fff}
+body{padding:16px}
+h1{color:var(--primary);margin-bottom:6px}
+h2,h3{color:var(--primary)}
+.pilar{margin-bottom:14px;background:#fafafa;padding:12px;border-radius:8px;border:1px solid #eee}
+label{display:block;font-size:14px;margin:6px 0}
+button{background:var(--primary);color:#fff;padding:10px 16px;border:0;border-radius:6px;cursor:pointer;font-size:15px}
+#formulario,#resultado{display:none}
+#formulario.active,#resultado.active{display:block}
+.block{background:#f5f8fb;padding:16px;border-radius:10px;margin-bottom:20px;box-shadow:0 2px 6px rgba(0,0,0,0.04)}
+canvas{display:block;margin:12px auto;border-radius:8px;width:100%;height:auto;}
+.disc-bar{display:flex;align-items:center;margin:6px 0;flex-wrap:wrap}
+.disc-label{width:168px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disc-track{flex:1;background:#eee;height:14px;border-radius:8px;overflow:hidden;margin:0 10px;min-width:96px}
+.disc-fill{height:100%;border-radius:8px}
+.disc-value{width:30px;text-align:right}
+.devolutiva{background:#fff8f0;border-left:5px solid var(--primary);padding:16px;border-radius:8px}
+@media (max-width:480px){
+  body{padding:8px}
+  h1{font-size:18px}
+  h2{font-size:16px}
+  .disc-label{width:120px;font-size:12px}
+  .disc-track{min-width:60px;height:12px;margin:0 6px}
+  .disc-value{width:24px;font-size:12px}
+}
+@media print{
+  button{display:none}
+  body{margin:0}
+}
+</style>
+</head>
+<body>
+
+<h1>Diagnóstico CM7 — Roda de Liderança</h1>
+<p>Marque as afirmações verdadeiras. Ao final, clique em "Gerar Diagnóstico" para ver a roda, gargalos, perfil DISC e devolutiva.</p>
+
+<div id="formulario" class="active">
+  <form id="form">
+    <div id="pilares-container"></div>
+    <p><button type="submit">Gerar Diagnóstico</button></p>
+  </form>
+</div>
+
+<div id="resultado">
+  <div class="block">
+    <h2>1️⃣ Sua Roda de Liderança</h2>
+    <canvas id="rodaCanvas" aria-label="Roda de Liderança"></canvas>
+  </div>
+
+  <div class="block">
+    <h2>2️⃣ Gargalos de Liderança</h2>
+    <div id="analise"></div>
+  </div>
+
+  <div class="block">
+    <h2>3️⃣ Perfil DISC</h2>
+    <div id="discBars"></div>
+  </div>
+
+  <div class="devolutiva" id="devolutivaBlock"></div>
+
+  <p style="margin-top:12px"><button onclick="window.print()">Imprimir / Salvar PDF</button></p>
+</div>
+
+<script>
+/* ===================== DADOS ===================== */
+const perguntas = [
+  { pilar: "Gestão de Prioridades", itens: ["Planejo minhas semanas com base em prioridades, não apenas urgências","Defino entregas-chave para a semana e acompanho resultados","Consigo separar o que é importante do que é urgente","Prioritizo tarefas que geram maior impacto no negócio","Reviso prioridades ao mudar o contexto do projeto","Evito assumir tarefas que não agregam valor claro","Agendo blocos de foco na minha agenda","Uso ferramentas ou métodos para priorizar trabalho","Reavalio prioridades quando recebo novas demandas","Consigo dizer 'não' quando necessário para proteger foco"]},
+  { pilar: "Capacidade Analítica", itens: ["Busco dados para apoiar decisões importantes","Consigo estruturar problemas antes de propor solução","Faço perguntas que revelam causas raiz","Avalio riscos antes de tomar decisões críticas","Considero múltiplos cenários antes de escolher uma rota","Aprendo com análises de resultados passados","Separo opinião pessoal de evidência objetiva","Uso métricas para medir impacto de iniciativas","Consigo priorizar decisões mesmo com dados incompletos","Explico logicamente minhas escolhas para o time"]},
+  { pilar: "Feedbacks – Dar", itens: ["Dou feedback com clareza e foco em comportamento observável","Escolho o momento adequado para conversar","Aponto exemplos específicos ao dar feedback","Equilibro reconhecimento e pontos de melhoria","Preparo a conversa antes de dar feedback crítico","Dou feedback em particular quando necessário","Faço perguntas para entender a perspectiva do outro","Termino feedback com próximos passos concretos","Evito generalizações ao criticar desempenho","Acompanho se o feedback gerou mudança"]},
+  { pilar: "Feedbacks – Receber", itens: ["Escuto feedbacks sem me justificar imediatamente","Peço exemplos práticos para entender melhor","Reflito antes de responder a feedback desconfortável","Agradeço por feedbacks mesmo quando difíceis de ouvir","Transformo feedbacks em ações concretas","Busco feedbacks proativamente de pessoas confiáveis","Consigo separar emoção da informação útil no feedback","Faço follow-up sobre mudanças sugeridas em feedback","Uso feedbacks para evoluir meu comportamento profissional","Aprendo com feedbacks sobre pontos cegos"]},
+  { pilar: "Inteligência Emocional — Pessoal", itens: ["Reconheço facilmente o que estou sentindo","Consigo gerenciar minhas emoções em momentos de pressão","Faço pausas conscientes para evitar reatividade","Identifico gatilhos que me tiram do equilíbrio","Busco técnicas para manter foco em emoções intensas","Não deixo que inseguranças guiem minhas decisões","Reflito sobre padrões emocionais recorrentes","Aceito que sentir é parte do processo de liderança","Uso autoconsciência para melhorar interações com o time","Procuro apoio quando necessário para manter equilíbrio"]},
+  { pilar: "Inteligência Emocional — Social", itens: ["Percebo quando alguém do time está desconectado","Valido emoções alheias antes de propor soluções","Escuto com atenção plena e presença","Ajusto meu tom e abordagem conforme a pessoa","Crio segurança para que o time se expresse livremente","Consigo gerir conversas difíceis com equilíbrio","Demonstro interesse genuíno pelo bem-estar do time","Atuo para fortalecer relações entre membros do time","Promovo um ambiente onde opiniões divergentes são bem-vindas","Mostro empatia sem perder clareza nas expectativas"]},
+  { pilar: "Comunicação", itens: ["Comunico objetivos com clareza e contexto","Adapto minha mensagem para diferentes públicos","Evito jargões que confundem stakeholders","Faço follow-up claro após reuniões decisórias","Uso perguntas para garantir entendimento do outro","Comunico prioridades para reduzir ruídos","Forneço atualizações objetivas e regulares ao time","Busco feedback sobre minha clareza de comunicação","Sei sintetizar informação complexa em pontos acionáveis","Promovo espaços de alinhamento entre áreas"]},
+  { pilar: "Gestão de Conflitos", itens: ["Identifico conflitos cedo antes que escalem","Abordo conflitos de forma factual e neutra","Promovo conversas seguras para resolver divergências","Separo problema da pessoa ao lidar com conflitos","Facilito acordos que considerem interesses de todos","Sou capaz de mediar conflitos com imparcialidade","Transformo conflitos em oportunidade de aprendizado","Evito evitar assuntos críticos por medo do conflito","Busco soluções que preservem a colaboração no time","Acompanho acordos firmados após a resolução"]},
+  { pilar: "Desenvolvimento de Pessoas", itens: ["Ofereço oportunidades claras de crescimento ao time","Faço planos de desenvolvimento individual com meus liderados","Dou espaço para que outros assumam responsabilidades","Identifico pontos fortes e trabalho para alavancá-los","Dou feedbacks que impulsionam aprendizado","Crio momentos de coaching para desenvolver habilidades","Promovo treinamento e aprendizado contínuo","Reconheço e celebro progressos individuais","Avalio competências antes de delegar tarefas críticas","Apoio carreira e mobilidade dentro da organização"]},
+  { pilar: "Posicionamento Estratégico", itens: ["Sei explicar com clareza meu impacto no negócio","Participo de discussões estratégicas fora do meu time","Traduzo entregas técnicas em valor de negócio","Questiono opções com foco em impacto de longo prazo","Alinho ações do time com metas da empresa","Posiciono meu time em decisões intersetoriais","Antecip o impacto das mudanças no mercado","Busco dados estratégicos para sustentar minha posição","Sou lembrado quando decisões importantes são tomadas","Construo argumentos que unem técnica e estratégia"]}
+];
+
+/* ============ monta formulário dinâmico ============ */
+const container=document.getElementById('pilares-container');
+perguntas.forEach((grupo,i)=>{
+  const div=document.createElement('div');
+  div.className='pilar';
+  div.innerHTML=`<h3>${i+1}. ${grupo.pilar}</h3>`;
+  grupo.itens.forEach((texto,j)=>{
+    const id=`p${i}_q${j}`;
+    div.innerHTML+=`<label><input type="checkbox" id="${id}"> ${texto}</label>`;
+  });
+  container.appendChild(div);
+});
+
+let lastPontuacoes=null;
+
+/* ===== submit do formulário ===== */
+document.getElementById('form').addEventListener('submit',function(e){
+  e.preventDefault();
+  const pontuacoes=perguntas.map((grupo,i)=>{
+    let count=0;
+    grupo.itens.forEach((_,j)=>{if(document.getElementById(`p${i}_q${j}`).checked) count++;});
+    return count;
+  });
+  lastPontuacoes=pontuacoes.slice();
+  document.getElementById('formulario').classList.remove('active');
+  document.getElementById('resultado').classList.add('active');
+  desenharRoda(pontuacoes);
+  analisar(pontuacoes);
+});
+
+/* ===== função util: split text into two lines ===== */
+function splitIntoTwoLines(ctx,text,maxWidth){
+  if(ctx.measureText(text).width<=maxWidth) return[text];
+  const words=text.split(' ');
+  let best={idx:1,diff:Infinity,lines:[]};
+  for(let k=1;k<words.length;k++){
+    const l1=words.slice(0,k).join(' ');
+    const l2=words.slice(k).join(' ');
+    const w1=ctx.measureText(l1).width;
+    const w2=ctx.measureText(l2).width;
+    const over=Math.max(0,w1-maxWidth)+Math.max(0,w2-maxWidth);
+    const diff=Math.abs(w1-w2)+over*3;
+    if(diff<best.diff) best={idx:k,diff,lines:[l1,l2]};
+  }
+  let [line1,line2]=best.lines;
+  if(ctx.measureText(line1).width>maxWidth){
+    while(ctx.measureText(line1+'…').width>maxWidth && line1.indexOf(' ')>0){
+      line1=line1.split(' ').slice(0,-1).join(' ')+'…';
+    }
+  }
+  if(ctx.measureText(line2).width>maxWidth){
+    while(ctx.measureText(line2+'…').width>maxWidth && line2.indexOf(' ')>0){
+      line2=line2.split(' ').slice(1).join(' ');
+      if(!line2){line2='…';break;}
+    }
+  }
+  return[line1,line2];
+}
+
+/* ===== desenhar roda responsiva ===== */
+function desenharRoda(pontos){
+  const canvas=document.getElementById("rodaCanvas");
+  const ctx=canvas.getContext("2d");
+  const width=canvas.clientWidth;
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*dpr);
+  canvas.height=Math.round(width*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,width);
+
+  const cx=width/2, cy=width/2;
+  const radius=width*0.34*0.85*0.9; // 10% menor
+  const total=perguntas.length;
+  const steps=10;
+  const fontSize=Math.max(10,Math.round(width*0.012*0.85)); // legendas 15% menores
+  ctx.font=`${fontSize}px Inter,Arial`;
+  ctx.textBaseline='middle';
+  ctx.fillStyle='#1b3a57';
+  ctx.lineWidth=1;
+
+  for(let i=1;i<=steps;i++){
+    ctx.beginPath();
+    ctx.arc(cx,cy,(radius/steps)*i,0,Math.PI*2);
+    ctx.strokeStyle="#eee";
+    ctx.stroke();
+  }
+
+  const maxTextWidth=width*0.26;
+  const lineH=Math.max(12,width*0.018);
+
+  perguntas.forEach((p,i)=>{
+    const angle=(2*Math.PI/total)*i-Math.PI/2;
+    const x=cx+radius*Math.cos(angle);
+    const y=cy+radius*Math.sin(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.lineTo(x,y);
+    ctx.strokeStyle="#ccc";
+    ctx.stroke();
+
+    const offset=radius+Math.max(width*0.08,36);
+    const lx=cx+offset*Math.cos(angle);
+    const ly=cy+offset*Math.sin(angle);
+
+    const cos=Math.cos(angle);
+    ctx.textAlign=Math.abs(cos)<0.3?'center':cos>0?'left':'right';
+    ctx.textBaseline='middle';
+    const lines=splitIntoTwoLines(ctx,p.pilar,maxTextWidth);
+    if(lines.length===1) ctx.fillText(lines[0],lx,ly);
+    else{
+      ctx.fillText(lines[0],lx,ly-lineH/2);
+      ctx.fillText(lines[1],lx,ly+lineH/2);
+    }
+  });
+
+  ctx.beginPath();
+  pontos.forEach((v,i)=>{
+    const angle=(2*Math.PI/total)*i-Math.PI/2;
+    const vv=Math.max(0,Math.min(10,v));
+    const r=(radius/steps)*vv;
+    const x=cx+r*Math.cos(angle);
+    const y=cy+r*Math.sin(angle);
+    if(i===0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  ctx.strokeStyle='#1b3a57';
+  ctx.lineWidth=Math.max(1.5,width*0.006);
+  ctx.stroke();
+  ctx.fillStyle='rgba(27,58,87,0.16)';
+  ctx.fill();
+
+  pontos.forEach((v,i)=>{
+    const angle=(2*Math.PI/total)*i-Math.PI/2;
+    const vv=Math.max(0,Math.min(10,v));
+    const r=(radius/steps)*vv;
+    const x=cx+r*Math.cos(angle);
+    const y=cy+r*Math.sin(angle);
+    ctx.beginPath();
+    ctx.arc(x,y,Math.max(3,width*0.009),0,Math.PI*2);
+    ctx.fillStyle='#1b3a57';
+    ctx.fill();
+  });
+}
+
+/* ===================== análise, DISC e devolutiva ===================== */
+function analisar(pontos){
+  if(!pontos||pontos.length!==perguntas.length) return;
+
+  const gargalos={
+    Engajamento: ((10-pontos[0]+10-pontos[8])/20)*100,
+    Comunicação: ((10-pontos[2]+10-pontos[3]+10-pontos[6])/30)*100,
+    Conflitos: ((10-pontos[7]+10-pontos[5])/20)*100,
+    Entrega: ((10-pontos[0]+10-pontos[1]+10-pontos[9])/30)*100
+  };
+  const sorted=Object.entries(gargalos).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('analise').innerHTML=sorted.map(([k,v])=>`<strong>${k}:</strong> ${v.toFixed(0)}%`).join('<br>');
+  const maior=sorted[0][0];
+
+  const disc={
+    D: ((pontos[1]+pontos[7])/20)*100,
+    I: ((pontos[2]+pontos[5])/20)*100,
+    S: ((pontos[4]+pontos[8])/20)*100,
+    C: ((pontos[0]+pontos[3]+pontos[6])/30)*100
+  };
+
+  const db=document.getElementById('discBars');
+  db.innerHTML=`
+    <div class="disc-bar"><div class="disc-label">🔴 D — Dominância</div><div class="disc-track"><div class="disc-fill" style="width:${disc.D*0.8}%;background:#e74c3c"></div></div><div class="disc-value">${disc.D.toFixed(0)}%</div></div>
+    <div class="disc-bar"><div class="disc-label">🟠 I — Influência</div><div class="disc-track"><div class="disc-fill" style="width:${disc.I*0.8}%;background:#f39c12"></div></div><div class="disc-value">${disc.I.toFixed(0)}%</div></div>
+    <div class="disc-bar"><div class="disc-label">🟢 S — Estabilidade</div><div class="disc-track"><div class="disc-fill" style="width:${disc.S*0.8}%;background:#27ae60"></div></div><div class="disc-value">${disc.S.toFixed(0)}%</div></div>
+    <div class="disc-bar"><div class="disc-label">🔵 C — Conformidade</div><div class="disc-track"><div class="disc-fill" style="width:${disc.C*0.8}%;background:#2980b9"></div></div><div class="disc-value">${disc.C.toFixed(0)}%</div></div>
+  `;
+
+  const devol=document.getElementById('devolutivaBlock');
+  devol.innerHTML=`<h3>4️⃣ Devolutiva Estratégica — ${maior}</h3>${gerarDevolutiva(maior,disc)}`;
+}
+
+function gerarDevolutiva(g,disc){
+  const base={
+    Engajamento:"Baixo engajamento indica sobrecarga e centralização. O líder assume demais e isso reduz autonomia e motivação.",
+    Comunicação:"Ruídos de comunicação geram retrabalho e insegurança. É necessário clareza de prioridades e feedbacks mais frequentes.",
+    Conflitos:"Conflitos mal tratados corroem confiança. Intervenções objetivas e espaço seguro para diálogo são essenciais.",
+    Entrega:"Inconsistência nas entregas aponta para falta de foco e priorização. Ajustes em processos e alinhamento de expectativas são urgentes."
+  };
+  const d=Object.entries(disc).sort((a,b)=>b[1]-a[1])[0][0];
+  const dicas={
+    D:"Use sua assertividade para acelerar decisões, mas envolva o time para garantir alinhamento.",
+    I:"Sua capacidade de relacionamento é um ativo — transforme energia em clareza e direcionamento.",
+    S:"Use sua estabilidade para apoiar o time sob pressão e estruturar rotinas de desenvolvimento.",
+    C:"Sua atenção a detalhes traz qualidade; evite paralisar a execução por perfeccionismo."
+  };
+  return `<p>${base[g]} ${dicas[d]} Integre pilares de <b>autoconsciência</b> e <b>comunicação consciente</b> para equilibrar resultado e pessoas.</p>`;
+}
+
+/* ===== redesenhar ao redimensionar ===== */
+window.addEventListener('resize',()=>{
+  if(lastPontuacoes && document.getElementById('resultado').classList.contains('active')){
+    desenharRoda(lastPontuacoes);
+  }
+});
+</script>
+
+</body>
+</html>
